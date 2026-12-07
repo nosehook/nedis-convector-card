@@ -1,23 +1,24 @@
 /*
- * nedis-convector-card  v1.1.0
+ * nedis-convector-card  v1.2.0
  * Lovelace card for a Nedis SmartLife convection heater (HTCO50WTW and other Tuya convectors)
  * controlled locally through LocalTuya.
  *
  *   type: custom:nedis-convector-card
  *   heater: climate.kachel
  *
- * - Animated front panel of the heater: louvres, LCD (set point, mode, power level, turbo),
+ * - Animated front panel of the heater: louvres, LCD (set point, mode, power level, fan),
  *   status LED and rising heat waves while it heats.
  * - Power button for the smart plug the heater is connected to: green icon = on,
  *   red icon = off, grey = unreachable (not clickable), hidden when no plug is configured.
  * - Power and energy measured by that plug (sensors are found on the plug's device).
  * - Control: an external thermostat (e.g. a Generic thermostat with a room sensor),
  *   the heater's own thermostat, or off.
- * - Mode, power level and turbo fan through optional select/switch entities.
+ * - Mode, power level and fan through optional select/switch entities; the fan can be
+ *   switched on automatically when a power level is chosen.
  * - Visual editor: pick the source entity for every element.
  */
 (() => {
-  const VERSION = "1.1.0";
+  const VERSION = "1.2.0";
   const TAG = "nedis-convector-card";
 
   const T = {
@@ -27,7 +28,7 @@
       heating: "verwarmt", idle: "staat aan", off: "uit", no_power: "geen stroom",
       room: "Kamer", heater_temp: "Sensor kachel", power: "Vermogen", today: "Vandaag", target: "Gewenst",
       control: "Regeling", ctl_thermostat: "Thermostaat", ctl_heater: "Kachel zelf", ctl_off: "Uit", ctl_on: "Aan",
-      mode: "Modus", level: "Vermogen", turbo: "Turbo",
+      mode: "Modus", level: "Vermogen", fan: "Ventilator", fan_on: "Aan", fan_off: "Uit",
       plug_on_title: "Stekker uitzetten", plug_off_title: "Stekker aanzetten", plug_na_title: "Stekker niet bereikbaar",
       confirm: "Nogmaals tikken om de stekker uit te zetten", no_heater: "Kies een kachel (climate-entiteit) in de editor",
       lower: "Lager", higher: "Hoger",
@@ -39,7 +40,7 @@
       heating: "heating", idle: "on", off: "off", no_power: "no power",
       room: "Room", heater_temp: "Heater sensor", power: "Power", today: "Today", target: "Target",
       control: "Control", ctl_thermostat: "Thermostat", ctl_heater: "Heater itself", ctl_off: "Off", ctl_on: "On",
-      mode: "Mode", level: "Power level", turbo: "Turbo",
+      mode: "Mode", level: "Power level", fan: "Fan", fan_on: "On", fan_off: "Off",
       plug_on_title: "Switch plug off", plug_off_title: "Switch plug on", plug_na_title: "Plug unreachable",
       confirm: "Tap again to switch the plug off", no_heater: "Choose a heater (climate entity) in the editor",
       lower: "Lower", higher: "Higher",
@@ -56,6 +57,7 @@
     show_electrical: true,
     heating_threshold: 50,
     theme: "auto",
+    fan_with_level: true,
   };
 
   const BAD = new Set(["unavailable", "unknown", undefined, null, ""]);
@@ -146,10 +148,11 @@
             ] },
             { name: "confirm_off", selector: { boolean: {} } },
           ] },
-          { type: "expandable", name: "", title: "Modus, vermogen en turbo", icon: "mdi:tune-variant", flatten: true, schema: [
+          { type: "expandable", name: "", title: "Modus, vermogen en ventilator", icon: "mdi:tune-variant", flatten: true, schema: [
             { name: "mode", selector: ent(["select", "input_select"]) },
             { name: "level", selector: ent(["select", "input_select"]) },
-            { name: "turbo", selector: ent(["switch", "input_boolean", "fan"]) },
+            { name: "fan", selector: ent(["switch", "input_boolean", "fan"]) },
+            { name: "fan_with_level", selector: { boolean: {} } },
           ] },
           { type: "expandable", name: "", title: "Weergave", icon: "mdi:palette-outline", flatten: true, schema: [
             { name: "show_waves", selector: { boolean: {} } },
@@ -173,7 +176,8 @@
           confirm_off: "Stekker uitzetten: nogmaals tikken ter bevestiging",
           mode: "Modus (select, DP 4)",
           level: "Vermogensstand (select, DP 5)",
-          turbo: "Turbo-ventilator (switch, DP 9)",
+          fan: "Ventilator (switch, DP 9)",
+          fan_with_level: "Ventilator automatisch aan bij een vermogensstand",
           theme: "Licht of donker",
           show_waves: "Warmtegolven animeren",
           show_electrical: "Spanning en stroom tonen",
@@ -217,7 +221,7 @@
       const r = {
         heater: c.heater, thermostat: c.thermostat, room: c.room_temperature, plug: c.plug,
         power: c.power, energy: c.energy, voltage: c.voltage, current: c.current,
-        mode: c.mode, level: c.level, turbo: c.turbo,
+        mode: c.mode, level: c.level, fan: c.fan || c.turbo,
       };
       const plugDev = isEnt(c.plug) ? ents[c.plug]?.device_id : null;
       if (plugDev) {
@@ -298,6 +302,7 @@
     }
     _modeLabel(o) { return T[this._lang].modes[String(o).toLowerCase()] ?? String(o); }
     _levelLabel(o) { return this._config.level_labels[String(o)] ?? String(o); }
+    _isOffLevel(o) { return /^(uit|off|4|0|standby|stand-by)$/i.test(String(o).trim()); }
 
     _control(r) {
       const th = this.st(r.thermostat), he = this.st(r.heater);
@@ -349,13 +354,13 @@
       const panel = this.$("panel");
       panel.classList.toggle("heat", !!heating && c.show_waves);
       const target = ctl === "thermostat" ? th?.attributes.temperature : he?.attributes.temperature;
-      const mode = this.st(r.mode), level = this.st(r.level), turbo = this.st(r.turbo);
+      const mode = this.st(r.mode), level = this.st(r.level), fan = this.st(r.fan);
       const lcdOn = !noPower && !heNa && he.state !== "off";
       this.$("lcd").textContent = noPower || heNa ? "" : lcdOn ? (target != null ? `${Number(target).toFixed(1)}°` : "--.-°") : "--.-°";
       const sub = [];
       if (mode && !BAD.has(mode.state)) sub.push(this._modeLabel(mode.state).toUpperCase());
       if (level && !BAD.has(level.state)) sub.push(this._levelLabel(level.state).replace(" ", ""));
-      if (turbo?.state === "on") sub.push("TURBO");
+      if (fan?.state === "on") sub.push("VENT");
       this.$("lcd2").textContent = noPower || heNa ? "" : lcdOn ? sub.join(" · ") : this.t("off").toUpperCase();
       this.$("led").setAttribute("fill", heating ? "#E24B4A" : lcdOn ? "#EF9F27" : "#888780");
       this.$("ledt").textContent = noPower ? this.t("no_power") : heNa ? "" : heating ? this.t("heating") : lcdOn ? this.t("idle") : this.t("off");
@@ -434,12 +439,10 @@
           : [["heater", this.t("ctl_on")], ["off", this.t("ctl_off")]],
         value: ctl, disabled,
       });
-      const mode = this.st(r.mode), level = this.st(r.level), turbo = this.st(r.turbo);
-      const extra = [];
-      if (mode?.attributes.options) extra.push({ id: "mode", opts: mode.attributes.options.map((o) => [o, this._modeLabel(o)]), value: mode.state, disabled: disabled || BAD.has(mode.state) });
-      if (level?.attributes.options) extra.push({ id: "level", opts: level.attributes.options.map((o) => [o, this._levelLabel(o)]), value: level.state, disabled: disabled || BAD.has(level.state) });
-      if (turbo) extra.push({ id: "turbo", opts: [["toggle", this.t("turbo"), "mdi:fan"]], value: turbo.state === "on" ? "toggle" : "", disabled: disabled || BAD.has(turbo.state) });
-      if (extra.length) groups.push({ id: "extra", label: [mode && this.t("mode"), level && this.t("level"), turbo && this.t("turbo")].filter(Boolean).join(" · "), row: extra });
+      const mode = this.st(r.mode), level = this.st(r.level), fan = this.st(r.fan);
+      if (mode?.attributes.options) groups.push({ id: "mode", label: this.t("mode"), opts: mode.attributes.options.map((o) => [o, this._modeLabel(o)]), value: mode.state, disabled: disabled || BAD.has(mode.state) });
+      if (level?.attributes.options) groups.push({ id: "level", label: this.t("level"), opts: level.attributes.options.map((o) => [o, this._levelLabel(o)]), value: level.state, disabled: disabled || BAD.has(level.state) });
+      if (fan) groups.push({ id: "fan", label: this.t("fan"), opts: [["on", this.t("fan_on"), "mdi:fan"], ["off", this.t("fan_off"), "mdi:fan-off"]], value: fan.state === "on" ? "on" : fan.state === "off" ? "off" : "", disabled: disabled || BAD.has(fan.state) });
 
       const key = JSON.stringify(groups.map((g) => [g.id, g.label, (g.opts || []).map((o) => o[0]), (g.row || []).map((x) => [x.id, x.opts.map((o) => o[0])])]));
       if (box.dataset.key !== key) {
@@ -509,9 +512,13 @@
       } else if (group === "mode" || group === "level") {
         const id = r[group];
         this.call(id.split(".")[0], "select_option", { entity_id: id, option: val });
-      } else if (group === "turbo") {
-        const id = r.turbo;
-        this.call(id.split(".")[0], "toggle", { entity_id: id });
+        // a heating level switches the fan on as well
+        const fan = this.st(r.fan);
+        if (group === "level" && this._config.fan_with_level && fan && fan.state !== "on" && !BAD.has(fan.state) && !this._isOffLevel(val)) {
+          this.call(r.fan.split(".")[0], "turn_on", { entity_id: r.fan });
+        }
+      } else if (group === "fan") {
+        this.call(r.fan.split(".")[0], val === "on" ? "turn_on" : "turn_off", { entity_id: r.fan });
       }
     }
 
@@ -532,7 +539,7 @@
     customElements.define(TAG, NedisConvectorCard);
     window.customCards = window.customCards || [];
     window.customCards.push({ type: TAG, name: "Nedis Convector Card", preview: true,
-      description: "Nedis SmartLife convection heater (LocalTuya) with plug power button, thermostat control, mode, power level and turbo." });
+      description: "Nedis SmartLife convection heater (LocalTuya) with plug power button, thermostat control, mode, power level and fan." });
     console.info(`%c NEDIS-CONVECTOR-CARD %c v${VERSION} `, "color:#fff;background:#E24B4A;font-weight:700", "color:#E24B4A;background:#fff");
   }
 })();

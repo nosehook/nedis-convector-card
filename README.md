@@ -6,7 +6,7 @@ A Lovelace card for Home Assistant for a **Nedis SmartLife convection heater** (
 
 ## Features
 
-- **Front panel** of the heater: louvres, LCD with set point, mode, power level and turbo, a status LED and animated heat waves while it heats.
+- **Front panel** of the heater: louvres, LCD with set point, mode, power level and fan, a status LED and animated heat waves while it heats.
 - **Power button** for the smart plug the heater is plugged into, so you can really cut the power:
   - green icon = plug on, red icon = plug off
   - grey and not clickable when the plug is unreachable
@@ -14,7 +14,7 @@ A Lovelace card for Home Assistant for a **Nedis SmartLife convection heater** (
   - optional confirmation: tap twice to switch off
 - **Measured power and energy** from the plug. Power, energy today, voltage and current are found automatically on the plug's device; you can also pick them yourself.
 - **Control**: an external thermostat (for example a [Generic thermostat](https://www.home-assistant.io/integrations/generic_thermostat/) with a room sensor), the heater's own thermostat, or off. The +/- buttons change the set point of whichever is in control.
-- **Mode, power level and turbo fan** through optional select and switch entities.
+- **Mode, power level and fan** through optional select and switch entities. Choosing a heating power level (750, 1250 or 2000 W) switches the fan on as well.
 - **Room temperature** from any temperature sensor, with the heater's own sensor shown as a secondary value.
 - **Visual editor**: pick the source entity for every element from the dashboard UI.
 - Light and dark mode: follow the Home Assistant theme, or force light or dark per card.
@@ -25,7 +25,7 @@ A Lovelace card for Home Assistant for a **Nedis SmartLife convection heater** (
 - The heater in [LocalTuya](https://github.com/xZetsubou/hass-localtuya) as a `climate` entity.
 - Optional: a smart plug with power monitoring (for example a TP-Link Tapo plug).
 - Optional: a thermostat entity, e.g. a Generic thermostat with a room temperature sensor.
-- Optional: LocalTuya entities for mode, power level and turbo (see below).
+- Optional: LocalTuya entities for mode, power level and fan (see below).
 
 ### Data points of the HTCO50WTW
 
@@ -36,7 +36,7 @@ A Lovelace card for Home Assistant for a **Nedis SmartLife convection heater** (
 | 3 | Current temperature | °C | `climate` (current temperature DP) |
 | 4 | Mode | `standby`, `smart`, `auto` | `select` → `mode` |
 | 5 | Power level | `4` = off (element not heating), `1` = 750 W, `2` = 1250 W, `3` = 2000 W | `select` → `level` |
-| 9 | Turbo fan | `true` / `false` | `switch` → `turbo` |
+| 9 | Fan | `true` / `false` | `switch` → `fan` |
 
 For the power level select, use *Valid entries* `4;1;2;3` and *User friendly options* `Off;750 W;1250 W;2000 W`. The card shows the options as they come from the entity.
 
@@ -63,7 +63,7 @@ room_temperature: sensor.attic_temperature
 plug: switch.convector_plug
 mode: select.convector_mode
 level: select.convector_power_level
-turbo: switch.convector_turbo
+fan: switch.convector_fan
 ```
 
 | Option | Default | Description |
@@ -80,7 +80,8 @@ turbo: switch.convector_turbo
 | `mode` | – | `select` for the mode (DP 4) |
 | `level` | – | `select` for the power level (DP 5) |
 | `level_labels` | `{1: 750 W, 2: 1250 W, 3: 2000 W}` | Labels for the power level options |
-| `turbo` | – | `switch` for the turbo fan (DP 9) |
+| `fan` | – | `switch` for the fan (DP 9); `turbo` is accepted as an alias |
+| `fan_with_level` | `true` | Switch the fan on when a heating power level is chosen (not when *Off* is chosen) |
 | `theme` | `auto` | `auto` (follow the Home Assistant theme), `light` or `dark` |
 | `show_waves` | `true` | Animate heat waves while heating |
 | `show_electrical` | `true` | Show voltage and current |
