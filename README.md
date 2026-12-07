@@ -17,7 +17,8 @@ A Lovelace card for Home Assistant for a **Nedis SmartLife convection heater** (
 - **Mode, power level and turbo fan** through optional select and switch entities.
 - **Room temperature** from any temperature sensor, with the heater's own sensor shown as a secondary value.
 - **Visual editor**: pick the source entity for every element from the dashboard UI.
-- Dutch and English labels, light and dark themes.
+- Light and dark mode: follow the Home Assistant theme, or force light or dark per card.
+- Dutch and English labels.
 
 ## Requirements
 
@@ -78,6 +79,7 @@ turbo: switch.convector_turbo
 | `level` | – | `select` for the power level (DP 5) |
 | `level_labels` | `{1: 750 W, 2: 1250 W, 3: 2000 W}` | Labels for the power level options |
 | `turbo` | – | `switch` for the turbo fan (DP 9) |
+| `theme` | `auto` | `auto` (follow the Home Assistant theme), `light` or `dark` |
 | `show_waves` | `true` | Animate heat waves while heating |
 | `show_electrical` | `true` | Show voltage and current |
 | `heating_threshold` | `50` | Plug power (W) above which the heater counts as heating |

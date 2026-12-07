@@ -1,5 +1,5 @@
 /*
- * nedis-convector-card  v1.0.0
+ * nedis-convector-card  v1.1.0
  * Lovelace card for a Nedis SmartLife convection heater (HTCO50WTW and other Tuya convectors)
  * controlled locally through LocalTuya.
  *
@@ -17,7 +17,7 @@
  * - Visual editor: pick the source entity for every element.
  */
 (() => {
-  const VERSION = "1.0.0";
+  const VERSION = "1.1.0";
   const TAG = "nedis-convector-card";
 
   const T = {
@@ -55,6 +55,7 @@
     show_waves: true,
     show_electrical: true,
     heating_threshold: 50,
+    theme: "auto",
   };
 
   const BAD = new Set(["unavailable", "unknown", undefined, null, ""]);
@@ -64,6 +65,12 @@
   const STYLE = `
     :host { display:block; }
     ha-card { padding:14px 16px 16px; container-type:inline-size; }
+    ha-card.light { --ha-card-background:#ffffff; --card-background-color:#ffffff; --primary-text-color:#212121;
+      --secondary-text-color:#727272; --divider-color:rgba(0,0,0,.12); --disabled-text-color:#bdbdbd;
+      background:#ffffff; color:#212121; color-scheme:light; }
+    ha-card.dark { --ha-card-background:#1c1c1c; --card-background-color:#1c1c1c; --primary-text-color:#e1e1e1;
+      --secondary-text-color:#9b9b9b; --divider-color:rgba(225,225,225,.12); --disabled-text-color:#6f6f6f;
+      background:#1c1c1c; color:#e1e1e1; color-scheme:dark; }
     .head { display:flex; align-items:center; justify-content:space-between; gap:10px; }
     .title { display:flex; align-items:center; gap:10px; min-width:0; }
     .title ha-icon { color:var(--state-climate-heat-color, #ff8100); --mdc-icon-size:22px; flex:none; }
@@ -147,6 +154,8 @@
           { type: "expandable", name: "", title: "Weergave", icon: "mdi:palette-outline", flatten: true, schema: [
             { name: "show_waves", selector: { boolean: {} } },
             { name: "show_electrical", selector: { boolean: {} } },
+            { name: "theme", selector: { select: { mode: "dropdown", options: [
+              { value: "auto", label: "Volg Home Assistant-thema" }, { value: "light", label: "Altijd licht" }, { value: "dark", label: "Altijd donker" }] } } },
             { name: "heating_threshold", selector: { number: { min: 0, max: 500, step: 10, mode: "box", unit_of_measurement: "W" } } },
             { name: "language", selector: { select: { mode: "dropdown", options: [{ value: "nl", label: "Nederlands" }, { value: "en", label: "English" }] } } },
           ] },
@@ -165,6 +174,7 @@
           mode: "Modus (select, DP 4)",
           level: "Vermogensstand (select, DP 5)",
           turbo: "Turbo-ventilator (switch, DP 9)",
+          theme: "Licht of donker",
           show_waves: "Warmtegolven animeren",
           show_electrical: "Spanning en stroom tonen",
           heating_threshold: "Verwarmt vanaf (stekkervermogen)",
@@ -256,6 +266,8 @@
         <div class="tiles" id="tiles"></div>
         <div class="elec" id="elec"></div>
         <div id="controls"></div>`;
+      card.classList.toggle("light", this._config.theme === "light");
+      card.classList.toggle("dark", this._config.theme === "dark");
       root.appendChild(card);
       this.$ = (id) => root.getElementById(id);
       this.$("pwr").addEventListener("click", () => this._togglePlug());
