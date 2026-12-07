@@ -35,8 +35,10 @@ A Lovelace card for Home Assistant for a **Nedis SmartLife convection heater** (
 | 2 | Set point | °C | `climate` (target temperature DP) |
 | 3 | Current temperature | °C | `climate` (current temperature DP) |
 | 4 | Mode | `standby`, `smart`, `auto` | `select` → `mode` |
-| 5 | Power level | `1` = 750 W, `2` = 1250 W, `3` = 2000 W | `select` → `level` |
+| 5 | Power level | `4` = off (element not heating), `1` = 750 W, `2` = 1250 W, `3` = 2000 W | `select` → `level` |
 | 9 | Turbo fan | `true` / `false` | `switch` → `turbo` |
+
+For the power level select, use *Valid entries* `4;1;2;3` and *User friendly options* `Off;750 W;1250 W;2000 W`. The card shows the options as they come from the entity.
 
 If the heater does not answer the first status request, fill in *DPIDs to send in RESET command* (for example `1,2,3,4,5,9`) in the LocalTuya device settings.
 
